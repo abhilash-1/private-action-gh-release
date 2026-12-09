@@ -21,37 +21,42 @@ jobs:
           node-version-file: ".tool-versions"
           cache: npm
 
-     
-      - name: Install dependencies
+      - name: Install current dependencies
         run: npm ci
 
-      - name: Apply compatible security fixes
-        continue-on-error: true
-        run: npm audit fix
+      # Update vulnerable direct dependencies
+      - name: Update glob
+        run: npm install glob@^14.0.8
 
-      - name: Inspect Vitest dependencies
-        run: npm ls vitest @vitest/mocker @vitest/coverage-v8 || true
-
-      - name: Inspect glob dependencies
+      - name: Update Vitest packages
         run: |
-          npm ls glob minimatch brace-expansion || true
-          npm explain glob || true
-          npm explain minimatch || true
+          npm install --save-dev vitest@^4.1.12 @vitest/coverage-v8@^4.1.12
 
-      - name: Check dependency changes
+      # Override vulnerable transitive minimatch dependency
+      - name: Add security override
         run: |
-          git status --short
-          git diff -- package.json package-lock.json
+          npm pkg set "overrides.minimatch=11.0.11"
+          npm install --package-lock-only
 
-      - name: Reinstall dependencies
+      - name: Install updated dependencies
         run: npm ci
 
-      - name: Security audit
-        continue-on-error: true
+      # Verify actual installed versions
+      - name: Verify security updates
+        run: |
+          npm ls glob minimatch brace-expansion
+          npm ls vitest @vitest/mocker @vitest/coverage-v8
+
+      # Both audits must pass
+      - name: Full dependency security audit
         run: npm audit
-        
-      - name: Production dependency audit
+
+      - name: Production dependency security audit
         run: npm audit --omit=dev
+
+      # Validate action
+      - name: TypeScript type check
+        run: npm run typecheck
 
       - name: Run unit tests
         run: npm run test
@@ -62,8 +67,8 @@ jobs:
       - name: Check formatting
         run: npm run fmtcheck
 
+      # Create a separate branch
       - name: Create dependency update branch
-        id: branch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -72,17 +77,6 @@ jobs:
 
           git add package.json package-lock.json dist/index.js
 
-          if git diff --cached --quiet; then
-            echo "No dependency or bundle changes to commit."
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            git commit -m "fix: update vulnerable npm dependencies"
-            git push origin HEAD
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
+          git commit -m "fix: update vulnerable npm dependencies"
 
-      - name: Report unresolved vulnerabilities
-        if: steps.audit.outcome == 'failure'
-        run: |
-          echo "::error::Some npm vulnerabilities remain. Review the audit report and investigate targeted dependency overrides."
-          exit 1
+          git push origin HEAD
