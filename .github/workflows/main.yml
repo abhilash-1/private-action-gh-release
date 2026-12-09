@@ -71,5 +71,7 @@ jobs:
           exit 1
       - name: Test
         run: npm run test
+      - name: Run npm audit
+        run: npm audit 
       - name: Format
         run: npm run fmtcheck
