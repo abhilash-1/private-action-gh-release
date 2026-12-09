@@ -30,6 +30,13 @@ jobs:
       - name: Apply compatible security fixes
         run: npm audit fix
 
+      - name: override commands
+        run: |
+          npm ls vitest @vitest/mocker @vitest/coverage-v8
+          npm ls glob minimatch
+          npm explain glob
+          npm explain minimatch
+
       - name: Reinstall updated dependencies
         run: npm ci
 
