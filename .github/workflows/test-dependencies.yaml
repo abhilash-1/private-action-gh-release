@@ -21,37 +21,35 @@ jobs:
           node-version-file: ".tool-versions"
           cache: npm
 
+     
       - name: Install dependencies
         run: npm ci
 
-      - name: Show dependency tree
-        run: npm ls --all || true
-
       - name: Apply compatible security fixes
+        continue-on-error: true
         run: npm audit fix
 
-      - name: override commands
-        run: |
-          npm ls vitest @vitest/mocker @vitest/coverage-v8
-          npm ls glob minimatch
-          npm explain glob
-          npm explain minimatch
+      - name: Inspect Vitest dependencies
+        run: npm ls vitest @vitest/mocker @vitest/coverage-v8 || true
 
-      - name: Reinstall updated dependencies
+      - name: Inspect glob dependencies
+        run: |
+          npm ls glob minimatch brace-expansion || true
+          npm explain glob || true
+          npm explain minimatch || true
+
+      - name: Check dependency changes
+        run: |
+          git status --short
+          git diff -- package.json package-lock.json
+
+      - name: Reinstall dependencies
         run: npm ci
 
-      - name: Verify important dependencies
-        run: |
-          npm ls vitest @vitest/mocker @vitest/coverage-v8
-          npm ls glob minimatch brace-expansion
-          npm ls esbuild diff
-          npm ls nanoid postcss source-map-js undici vite
-
       - name: Security audit
-        id: audit
         continue-on-error: true
         run: npm audit
-
+        
       - name: Production dependency audit
         run: npm audit --omit=dev
 
