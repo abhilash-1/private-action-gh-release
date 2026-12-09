@@ -41,6 +41,19 @@ jobs:
       - name: Install updated dependencies
         run: npm ci
 
+      - name: Apply remaining compatible security fixes
+        run: npm audit fix
+
+      - name: Reinstall dependencies
+        run: npm ci
+
+      - name: Verify remaining dependencies
+        run: |
+          npm ls diff esbuild undici || true
+          npm explain diff || true
+          npm explain esbuild || true
+          npm explain undici || true
+
       # Verify actual installed versions
       - name: Verify security updates
         run: |
